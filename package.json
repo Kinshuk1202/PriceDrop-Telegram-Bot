@@ -1,0 +1,20 @@
+{
+  "name": "price-drop-tele-bot",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "Kinshuk Khare",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "check": "MODE=check node index.js"
+  },
+  "dependencies": {
+    "axios": "^1.16.1",
+    "cheerio": "^1.2.0",
+    "dotenv": "^17.4.2",
+    "firebase-admin": "^13.10.0",
+    "telegraf": "^4.16.3"
+  }
+}
