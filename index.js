@@ -3,6 +3,7 @@ const { initializeApp, cert } = require("firebase-admin/app");
 const { getFirestore }        = require("firebase-admin/firestore");
 const axios                   = require("axios");
 const cheerio                 = require("cheerio");
+const cron = require("node-cron");
 require("dotenv").config();
 
 //CONFIG
@@ -223,6 +224,7 @@ async function fetchPrice(url) {
 // /list         → all products with maxPrice vs currentPrice
 // /price <name> → live price check
 // /delete <name>→ remove product
+// /checkAll → check price update for all items
 // free text     → add product (Name + URL)
 function startBot() {
   const bot = new Telegraf(TOKEN);
@@ -234,16 +236,18 @@ function startBot() {
     `\`Product Name https://site.com/product\`\n\n` +
     `*Commands:*\n` +
     `/list — All tracked products\n` +
-    `/price <name> — Check live price\n` +
-    `/delete <name> — Stop tracking\n` +
-    `/help — Show this message`
+    `/price <name> — Check live price of a added product\n` +
+    `/delete <name> — Stop tracking for a product\n` +
+    `/checkAll → check price update for all items\n` +
+    `/help — show all commands`
   ));
 
   bot.help((ctx) => ctx.replyWithMarkdown(
     `*Commands:*\n` +
     `/list — All tracked products\n` +
-    `/price <name> — Check live price\n` +
-    `/delete <name> — Stop tracking\n\n` +
+    `/price <name> — Check live price of a added product\n` +
+    `/delete <name> — Stop tracking for a product\n` +
+    `/checkAll → check price update for all items\n\n` +
     `*Add a product:*\n` +
     `\`Sony XM5 https://amazon.in/dp/xxx\``
   ));
@@ -308,7 +312,10 @@ function startBot() {
       );
     }
   });
-
+  //run check for all
+  bot.command("checkAll", async(ctx) => {
+    runDailyCheck().catch(console.error);
+  });
   // /delete <name>
   bot.command("delete", async (ctx) => {
     const name = ctx.message.text.replace("/delete", "").trim();
@@ -396,13 +403,13 @@ async function runDailyCheck() {
         newStr:   priceStr,
         saved:    p.maxPrice - price,
         pct:      (((p.maxPrice - price) / p.maxPrice) * 100).toFixed(1),
-      });
-    } else if (p.maxPrice && price > p.maxPrice) {
-      rises.push({ name: p.name, oldStr: p.maxPriceStr, newStr: priceStr });
-    }
+    });
+} else if (p.maxPrice && price > p.maxPrice) {
+    rises.push({ name: p.name, oldStr: p.maxPriceStr, newStr: priceStr });
+}
 
-    await updatePrices(p.name, price, priceStr, p.maxPrice || price);
-    await new Promise(r => setTimeout(r, 2000));
+await updatePrices(p.name, price, priceStr, p.maxPrice || price);
+await new Promise(r => setTimeout(r, 2000));
   }
 
   let msg = "";
@@ -435,12 +442,31 @@ async function runDailyCheck() {
   });
   console.log(`Done. Drops: ${drops.length}, Rises: ${rises.length}`);
 }
-////
+
 
 initFirebase();
 
 if (MODE === "check") {
+  // manual one-off run (for testing)
   runDailyCheck().then(() => process.exit(0)).catch(console.error);
 } else {
   startBot();
+  cron.schedule("00 8 * * *", () => {
+    console.log("⏰ Running scheduled daily price check…");
+    runDailyCheck().catch(console.error);
+  }, { scheduled:true, timezone: "Asia/Kolkata" });
+  console.log("⏰ Daily price check scheduled at 8:00 AM IST");
+}
+
+// DUMMY HTTP SERVER (Render requirement)
+const http = require("http");
+const PORT = process.env.PORT || 3000;
+
+if (MODE === "bot") {
+  http.createServer((req, res) => {
+    res.writeHead(200, { "Content-Type": "text/plain" });
+    res.end("✅ Price Tracker Bot is running\n");
+  }).listen(PORT, () => {
+    console.log(`🌐 HTTP server listening on port ${PORT}`);
+  });
 }
