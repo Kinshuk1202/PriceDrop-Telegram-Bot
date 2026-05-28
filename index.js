@@ -173,7 +173,7 @@ async function fetchPrice(url) {
         "Accept-Encoding": "gzip, deflate, br",
         "Connection":      "keep-alive",
       },
-      timeout: 15000,
+      timeout: 300000,
     });
 
     const $ = cheerio.load(resp.data);
